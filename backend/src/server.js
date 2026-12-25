@@ -2,11 +2,13 @@ import { createApp } from './app.js'
 import { closeDatabase, getDatabase } from './config/database.js'
 import { env } from './config/env.js'
 import { closeMongoDB, connectMongoDB } from './config/mongodb.js'
+import { runMigrations } from './db/migrator.js'
 
 let server = null
 
 async function startServer() {
-  getDatabase()
+  const db = getDatabase()
+  runMigrations(db)
 
   const mongoResult = await connectMongoDB()
   if (!mongoResult.connected) {
