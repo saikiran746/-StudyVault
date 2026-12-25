@@ -1,0 +1,38 @@
+export const SAMPLE_USERS = [
+  {
+    id: 'usr-01',
+    name: 'Aarav Patel',
+    email: 'aarav.patel@stateuniv.edu',
+    studentId: 'STU-2026-0142',
+    college: 'State University',
+    registeredAt: '2026-09-04',
+    status: 'Active',
+  },
+  {
+    id: 'usr-02',
+    name: 'Maya Lin',
+    email: 'maya.lin@techinstitute.edu',
+    studentId: 'STU-2026-0218',
+    college: 'Tech Institute',
+    registeredAt: '2026-09-12',
+    status: 'Active',
+  },
+  {
+    id: 'usr-03',
+    name: 'Elena Rostova',
+    email: 'elena.r@northcollege.edu',
+    studentId: 'STU-2026-0309',
+    college: 'North College',
+    registeredAt: '2026-10-01',
+    status: 'Inactive',
+  },
+  {
+    id: 'usr-04',
+    name: 'Liam O’Connor',
+    email: 'liam.oconnor@stateuniv.edu',
+    studentId: 'STU-2026-0415',
+    college: 'State University',
+    registeredAt: '2026-10-19',
+    status: 'Active',
+  },
+]

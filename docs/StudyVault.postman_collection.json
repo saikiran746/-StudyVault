@@ -1,0 +1,135 @@
+{
+  "info": {
+    "name": "StudyVault API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "StudyVault REST API collection (use {{baseUrl}} = http://localhost:5000/api and {{token}} for JWT)."
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        { "name": "API Health", "request": { "method": "GET", "url": "{{baseUrl}}/health" } },
+        { "name": "SQLite Health", "request": { "method": "GET", "url": "{{baseUrl}}/health/database" } },
+        { "name": "MongoDB Health", "request": { "method": "GET", "url": "{{baseUrl}}/health/mongodb" } }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        { "name": "Register Student", "request": { "method": "POST", "url": "{{baseUrl}}/auth/register" } },
+        { "name": "Login", "request": { "method": "POST", "url": "{{baseUrl}}/auth/login" } },
+        {
+          "name": "Current User",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Subjects",
+      "item": [
+        {
+          "name": "List Subjects",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/subjects"
+          }
+        },
+        {
+          "name": "Create Subject (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/subjects"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notes",
+      "item": [
+        {
+          "name": "List Approved Notes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/notes"
+          }
+        },
+        {
+          "name": "My Notes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/notes/my"
+          }
+        },
+        {
+          "name": "Create Note",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/notes"
+          }
+        },
+        {
+          "name": "Upload Note File",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/notes/:id/file"
+          }
+        },
+        {
+          "name": "Download Note",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/notes/:id/download"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Admin Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/dashboard"
+          }
+        },
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/users"
+          }
+        },
+        {
+          "name": "List Admin Notes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/notes"
+          }
+        },
+        {
+          "name": "Moderate Note Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/notes/:id/status"
+          }
+        }
+      ]
+    }
+  ]
+}

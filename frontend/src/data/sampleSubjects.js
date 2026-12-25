@@ -1,0 +1,42 @@
+export const SAMPLE_SUBJECTS = [
+  {
+    id: 'sub-01',
+    name: 'Computer Science',
+    code: 'CS-301',
+    semester: 'Semester 4',
+    description: 'Algorithms, data structures, and computational complexity.',
+    notesCount: 24,
+  },
+  {
+    id: 'sub-02',
+    name: 'Mathematics',
+    code: 'MATH-204',
+    semester: 'Semester 3',
+    description: 'Linear algebra, vector spaces, and differential equations.',
+    notesCount: 18,
+  },
+  {
+    id: 'sub-03',
+    name: 'Database Systems',
+    code: 'DB-310',
+    semester: 'Semester 4',
+    description: 'Relational modeling, SQL optimization, and normalization.',
+    notesCount: 14,
+  },
+  {
+    id: 'sub-04',
+    name: 'Physics',
+    code: 'PHY-102',
+    semester: 'Semester 2',
+    description: 'Modern physics, wave mechanics, and thermodynamics.',
+    notesCount: 11,
+  },
+  {
+    id: 'sub-05',
+    name: 'Software Engineering',
+    code: 'SE-401',
+    semester: 'Semester 5',
+    description: 'Software architecture, design patterns, and testing.',
+    notesCount: 9,
+  },
+]
