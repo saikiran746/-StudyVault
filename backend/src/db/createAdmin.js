@@ -67,7 +67,7 @@ async function main() {
     const confirm_password = await askHidden('Confirm password: ')
 
     const db = getDatabase()
-    runMigrations(db)
+    await runMigrations(db)
 
     const { user } = await createAdminAccount(
       { full_name, email, password, confirm_password },

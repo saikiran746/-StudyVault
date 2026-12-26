@@ -5,6 +5,11 @@ import { deleteUploadedFile, NOTES_UPLOAD_DIR } from '../config/storage.js'
 import { ALLOWED_FILE_TYPES } from '../middleware/upload.js'
 import * as defaultNoteRepo from '../repositories/note.repository.js'
 import { getSubjectById } from '../repositories/subject.repository.js'
+import {
+  buildStoragePath,
+  deleteObjectFromSupabase,
+  uploadBufferToSupabase,
+} from './supabaseStorage.service.js'
 
 function createHttpError(status, message) {
   const error = new Error(message)
@@ -27,12 +32,12 @@ function assertValidObjectId(id) {
   }
 }
 
-function assertSubjectExists(subjectId, db) {
+async function assertSubjectExists(subjectId, db) {
   const parsed = Number(subjectId)
   if (!Number.isInteger(parsed) || parsed <= 0) {
     throw createHttpError(400, 'subjectId must be a positive integer.')
   }
-  const subject = getSubjectById(parsed, db)
+  const subject = await getSubjectById(parsed, db)
   if (!subject) {
     throw createHttpError(400, 'Referenced subject does not exist.')
   }
@@ -54,7 +59,7 @@ export async function createStudentNote(
   user,
   { noteRepo = defaultNoteRepo, db = getDatabase() } = {},
 ) {
-  const subjectId = assertSubjectExists(body.subjectId, db)
+  const subjectId = await assertSubjectExists(body.subjectId, db)
 
   const created = await noteRepo.createNote({
     title: body.title.trim(),
@@ -90,7 +95,7 @@ export async function getNoteDetails(id, user, { noteRepo = defaultNoteRepo } = 
   assertValidObjectId(id)
   const note = await noteRepo.findNoteById(id)
 
-  if (!note) {
+  if (!note || note.isDeleting) {
     throw createHttpError(404, 'Note not found.')
   }
 
@@ -131,7 +136,7 @@ export async function updateStudentNote(
     updates.description = body.description.trim()
   }
   if (body.subjectId !== undefined) {
-    updates.subjectId = assertSubjectExists(body.subjectId, db)
+    updates.subjectId = await assertSubjectExists(body.subjectId, db)
   }
   if (Array.isArray(body.tags)) {
     updates.tags = normalizeTags(body.tags)
@@ -145,72 +150,79 @@ export async function attachNoteFile(
   id,
   file,
   user,
-  { noteRepo = defaultNoteRepo, uploadDir = NOTES_UPLOAD_DIR } = {},
+  {
+    noteRepo = defaultNoteRepo,
+    uploadToStorage = uploadBufferToSupabase,
+    deleteFromStorage = deleteObjectFromSupabase,
+  } = {},
 ) {
-  const cleanupTempFile = async () => {
-    if (file?.path) {
-      await deleteUploadedFile(file.path, uploadDir).catch(() => {})
-    }
-  }
-
-  if (!file) {
+  if (!file || !file.buffer) {
     throw createHttpError(400, 'No file uploaded.')
   }
 
   if (!mongoose.isValidObjectId(id)) {
-    await cleanupTempFile()
     throw createHttpError(400, 'Invalid note ID.')
   }
 
   const existing = await noteRepo.findNoteById(id)
   if (!existing) {
-    await cleanupTempFile()
     throw createHttpError(404, 'Note not found.')
   }
 
   if (existing.uploadedBy !== user.id) {
-    await cleanupTempFile()
     throw createHttpError(403, 'You do not have permission to upload a file to this note.')
   }
 
   if (existing.fileStatus === 'uploaded' && existing.storedFileName) {
-    await cleanupTempFile()
     throw createHttpError(409, 'A file is already attached to this note.')
   }
 
   const ext = path.extname(file.originalname || '').toLowerCase()
   const rule = ALLOWED_FILE_TYPES[ext]
   if (!rule) {
-    await cleanupTempFile()
     throw createHttpError(400, 'Unsupported file type.')
   }
 
-  const updated = await noteRepo.updateNote(id, {
-    fileName: file.originalname,
-    storedFileName: file.filename,
-    filePath: file.path,
-    fileType: rule.fileType,
-    mimeType: file.mimetype,
-    fileSize: file.size,
-    fileStatus: 'uploaded',
-    approvalStatus: 'pending',
-  })
+  const storagePath = buildStoragePath(user.id, id, file.originalname)
+  const storedFileName = path.basename(storagePath)
 
-  return {
-    note: toPublicNote(updated),
-    file: {
-      fileName: updated.fileName,
-      fileType: updated.fileType,
-      fileSize: updated.fileSize,
-      fileStatus: updated.fileStatus,
-    },
+  await uploadToStorage(storagePath, file.buffer, file.mimetype)
+
+  try {
+    const updated = await noteRepo.updateNote(id, {
+      fileName: file.originalname,
+      storedFileName,
+      filePath: storagePath,
+      fileType: rule.fileType,
+      mimeType: file.mimetype,
+      fileSize: file.size,
+      fileStatus: 'uploaded',
+      approvalStatus: 'pending',
+    })
+
+    return {
+      note: toPublicNote(updated),
+      file: {
+        fileName: updated.fileName,
+        fileType: updated.fileType,
+        fileSize: updated.fileSize,
+        fileStatus: updated.fileStatus,
+      },
+    }
+  } catch (error) {
+    await deleteFromStorage(storagePath).catch(() => {})
+    throw error
   }
 }
 
 export async function deleteStudentNote(
   id,
   user,
-  { noteRepo = defaultNoteRepo, uploadDir = NOTES_UPLOAD_DIR } = {},
+  {
+    noteRepo = defaultNoteRepo,
+    uploadDir = NOTES_UPLOAD_DIR,
+    deleteFromStorage = deleteObjectFromSupabase,
+  } = {},
 ) {
   assertValidObjectId(id)
   const existing = await noteRepo.findNoteById(id)
@@ -223,9 +235,24 @@ export async function deleteStudentNote(
     throw createHttpError(403, 'You do not have permission to delete this note.')
   }
 
-  const targetFile = existing.filePath || existing.storedFileName
-  if (targetFile) {
-    await deleteUploadedFile(targetFile, uploadDir)
+  if (!existing.isDeleting) {
+    await noteRepo.updateNote(id, { isDeleting: true })
+  }
+
+  if (existing.filePath && existing.filePath.startsWith('notes/')) {
+    try {
+      await deleteFromStorage(existing.filePath)
+    } catch (error) {
+      const msg = String(error?.message || '').toLowerCase()
+      if (!msg.includes('not found') && error?.status !== 404) {
+        throw error
+      }
+    }
+  } else {
+    const targetFile = existing.filePath || existing.storedFileName
+    if (targetFile) {
+      await deleteUploadedFile(targetFile, uploadDir)
+    }
   }
 
   await noteRepo.deleteNote(id)

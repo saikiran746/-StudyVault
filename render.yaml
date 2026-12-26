@@ -4,26 +4,30 @@ services:
     runtime: node
     rootDir: backend
     region: singapore
-    plan: starter
+    plan: free
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: studyvault-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
-      - key: SQLITE_DB_PATH
-        value: /var/data/studyvault.db
-      - key: NOTES_UPLOAD_DIR
-        value: /var/data/uploads/notes
+      - key: DATABASE_MODE
+        value: turso
       - key: MONGODB_DB_NAME
         value: studyvault
+      - key: SUPABASE_BUCKET
+        value: studyvault-notes
       - key: JWT_EXPIRES_IN
         value: 7d
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: MONGODB_URI
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
         sync: false
       - key: JWT_SECRET
         sync: false

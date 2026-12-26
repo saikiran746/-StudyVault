@@ -8,7 +8,7 @@ let server = null
 
 async function startServer() {
   const db = getDatabase()
-  runMigrations(db)
+  await runMigrations(db)
 
   const mongoResult = await connectMongoDB()
   if (!mongoResult.connected) {

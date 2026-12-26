@@ -17,10 +17,15 @@ export default function NoteCard({ note }) {
   return (
     <Card hover className="flex flex-col justify-between gap-4">
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <Badge tone={FILE_TONE[note.fileType] || 'neutral'}>
-            {note.fileType || 'FILE'}
-          </Badge>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Badge tone={FILE_TONE[note.fileType] || 'neutral'}>
+              {note.fileType || 'FILE'}
+            </Badge>
+            {note.uploaderRole === 'admin' ? (
+              <Badge tone="brand">Official Study Material</Badge>
+            ) : null}
+          </div>
           <span className="text-xs text-slate-500">Subject #{note.subjectId}</span>
         </div>
 

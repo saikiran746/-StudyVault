@@ -22,7 +22,7 @@ test('Authentication service: registration, login, password hashing, JWT, and ad
   const db = createDatabaseConnection(':memory:')
 
   try {
-    runMigrations(db)
+    await runMigrations(db)
 
     // 1. Successful registration (even if client tries to pass role: 'admin')
     const { user: registered } = await registerStudent(
@@ -44,7 +44,7 @@ test('Authentication service: registration, login, password hashing, JWT, and ad
     assert.equal('password_hash' in registered, false)
 
     // 2. Password hash stored instead of plain text
-    const authRecord = findAuthUserByEmail('aarav.patel@stateuniv.edu', db)
+    const authRecord = await findAuthUserByEmail('aarav.patel@stateuniv.edu', db)
     assert.ok(authRecord.password_hash)
     assert.notEqual(authRecord.password_hash, 'StrongPassword123')
     assert.ok(authRecord.password_hash.startsWith('$2'))
@@ -141,7 +141,7 @@ test('Authentication service: registration, login, password hashing, JWT, and ad
     )
 
     // 9. Inactive user login rejection
-    updateUser(registered.id, { status: 'inactive' }, db)
+    await updateUser(registered.id, { status: 'inactive' }, db)
     await assert.rejects(
       () =>
         loginUser(

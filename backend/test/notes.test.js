@@ -89,10 +89,10 @@ function createInMemoryNoteRepo() {
 
 test('Notes CRUD service: creation, SQLite subject check, ownership, visibility, search, and security', async () => {
   const db = createDatabaseConnection(':memory:')
-  runMigrations(db)
+  await runMigrations(db)
 
   try {
-    const subject = createSubject(
+    const subject = await createSubject(
       { name: 'Algorithms', code: 'CS-301', semester: 4, description: 'Core CS' },
       db,
     )

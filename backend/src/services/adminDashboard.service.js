@@ -3,14 +3,13 @@ import Note from '../models/Note.js'
 import { toPublicNote } from './note.service.js'
 
 export async function getDashboardStats({ db = getDatabase(), noteModel = Note } = {}) {
-  const userTotals = db
-    .prepare(
-      `SELECT
-        COUNT(*) AS total,
-        SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active
-      FROM users`,
-    )
-    .get()
+  const userTotalsResult = await db.execute(
+    `SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active
+    FROM users`,
+  )
+  const userTotals = userTotalsResult.rows[0]
 
   const [totalNotes, pendingNotes, approvedNotes, rejectedNotes, downloadsAgg, recentRaw] =
     await Promise.all([

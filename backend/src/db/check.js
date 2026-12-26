@@ -1,7 +1,7 @@
 import { checkDatabaseConnection, closeDatabase } from '../config/database.js'
 
-const connected = checkDatabaseConnection()
-console.log(connected ? 'SQLite database connection OK' : 'SQLite database connection FAILED')
+const connected = await checkDatabaseConnection()
+console.log(connected ? 'SQLite / libSQL database connection OK' : 'Database connection FAILED')
 if (!connected) {
   process.exitCode = 1
 }

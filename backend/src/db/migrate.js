@@ -3,7 +3,7 @@ import { runMigrations } from './migrator.js'
 
 try {
   const db = getDatabase()
-  const result = runMigrations(db)
+  const result = await runMigrations(db)
   console.log('Migrations complete:', result)
 } catch (error) {
   console.error('Migration failed:', error.message)

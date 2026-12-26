@@ -12,9 +12,7 @@ export default function StudentLayout() {
     <DashboardLayout
       navItems={STUDENT_NAV_ITEMS}
       roleLabel="Student Portal"
-      switchTo="/admin/dashboard"
-      switchLabel="Switch to Admin"
-      userName="Student Preview"
+      userName="Student"
       userInitials="ST"
     />
   )

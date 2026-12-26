@@ -4,6 +4,7 @@ const ADMIN_NAV_ITEMS = [
   { label: 'Dashboard', to: '/admin/dashboard', icon: 'home' },
   { label: 'Users', to: '/admin/users', icon: 'users' },
   { label: 'Subjects', to: '/admin/subjects', icon: 'bookOpen' },
+  { label: 'Upload Notes', to: '/admin/upload', icon: 'upload' },
   { label: 'Notes Management', to: '/admin/notes', icon: 'document' },
 ]
 
@@ -12,9 +13,7 @@ export default function AdminLayout() {
     <DashboardLayout
       navItems={ADMIN_NAV_ITEMS}
       roleLabel="Admin Console"
-      switchTo="/student/dashboard"
-      switchLabel="Switch to Student"
-      userName="Admin Preview"
+      userName="Administrator"
       userInitials="AD"
     />
   )

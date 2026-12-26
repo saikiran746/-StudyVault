@@ -1,7 +1,5 @@
-import crypto from 'node:crypto'
 import path from 'node:path'
 import multer from 'multer'
-import { ensureUploadDir, NOTES_UPLOAD_DIR } from '../config/storage.js'
 
 export const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024
 
@@ -24,19 +22,8 @@ export const ALLOWED_FILE_TYPES = Object.freeze({
   },
 })
 
-export function createNoteUploadMiddleware(uploadDir = NOTES_UPLOAD_DIR) {
-  const storage = multer.diskStorage({
-    destination(_req, _file, cb) {
-      ensureUploadDir(uploadDir)
-        .then((dir) => cb(null, dir))
-        .catch((err) => cb(err))
-    },
-    filename(_req, file, cb) {
-      const ext = path.extname(file.originalname || '').toLowerCase()
-      const uniqueName = `${crypto.randomUUID()}${ext}`
-      cb(null, uniqueName)
-    },
-  })
+export function createNoteUploadMiddleware() {
+  const storage = multer.memoryStorage()
 
   const fileFilter = (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase()

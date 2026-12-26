@@ -30,29 +30,25 @@ const SAMPLE_SUBJECTS = [
 
 try {
   const db = getDatabase()
-  runMigrations(db)
+  await runMigrations(db)
 
-  const insertSubject = db.prepare(`
-    INSERT OR IGNORE INTO subjects (name, code, semester, description)
-    VALUES (?, ?, ?, ?)
-  `)
-
-  const seedTransaction = db.transaction(() => {
-    let inserted = 0
+  const tx = await db.transaction('write')
+  let inserted = 0
+  try {
     for (const subject of SAMPLE_SUBJECTS) {
-      const res = insertSubject.run(
-        subject.name,
-        subject.code,
-        subject.semester,
-        subject.description,
-      )
-      inserted += res.changes
+      const res = await tx.execute({
+        sql: 'INSERT OR IGNORE INTO subjects (name, code, semester, description) VALUES (?, ?, ?, ?)',
+        args: [subject.name, subject.code, subject.semester, subject.description],
+      })
+      inserted += res.rowsAffected || 0
     }
-    return inserted
-  })
+    await tx.commit()
+  } catch (error) {
+    await tx.rollback()
+    throw error
+  }
 
-  const insertedCount = seedTransaction()
-  console.log(`Seed complete: ${insertedCount} new subject(s) inserted.`)
+  console.log(`Seed complete: ${inserted} new subject(s) inserted.`)
 } catch (error) {
   console.error('Seed failed:', error.message)
   process.exitCode = 1

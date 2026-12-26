@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import {
+  createAdminNote,
   getAllNotes,
   getPendingNotes,
   updateNoteStatus,
@@ -13,6 +14,7 @@ import {
 } from '../controllers/adminUser.controller.js'
 import { authenticateToken } from '../middleware/authenticateToken.js'
 import { authorizeRoles } from '../middleware/authorizeRoles.js'
+import { uploadNoteFileMiddleware } from '../middleware/upload.js'
 import { validateRequest } from '../middleware/validateRequest.js'
 
 const router = Router()
@@ -35,6 +37,7 @@ router.patch(
 router.delete('/users/:id', removeUser)
 
 router.get('/notes', getAllNotes)
+router.post('/notes', uploadNoteFileMiddleware, createAdminNote)
 router.get('/notes/pending', getPendingNotes)
 router.patch(
   '/notes/:id/status',

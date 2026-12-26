@@ -94,11 +94,14 @@ export async function searchNotes(baseFilter = {}, query = {}) {
 }
 
 export async function getApprovedNotes(query = {}) {
-  return searchNotes({ approvalStatus: 'approved', fileStatus: 'uploaded' }, query)
+  return searchNotes(
+    { approvalStatus: 'approved', fileStatus: 'uploaded', isDeleting: { $ne: true } },
+    query,
+  )
 }
 
 export async function getNotesByUser(userId, query = {}) {
-  return searchNotes({ uploadedBy: userId }, query)
+  return searchNotes({ uploadedBy: userId, isDeleting: { $ne: true } }, query)
 }
 
 export async function updateNote(id, updates) {
