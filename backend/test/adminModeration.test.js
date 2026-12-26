@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import mongoose from 'mongoose'
+import { createDatabaseConnection } from '../src/config/database.js'
+import { runMigrations } from '../src/db/migrator.js'
+import { createSubject } from '../src/repositories/subject.repository.js'
 import {
   listAdminNotes,
   listPendingAdminNotes,
   moderateNoteStatus,
+  publishAdminNote,
 } from '../src/services/adminNote.service.js'
 import { listApprovedNotes } from '../src/services/note.service.js'
 
@@ -12,6 +16,10 @@ function createInMemoryNoteRepo() {
   const store = []
 
   return {
+    async createNote(data) {
+      store.push(data)
+      return data
+    },
     async findNoteById(id) {
       return store.find((item) => item._id === id) || null
     },
@@ -130,4 +138,42 @@ test('Admin notes moderation: listing, pending queue, approve, reject, and secur
 
   const publicAfterReject = await listApprovedNotes({}, { noteRepo })
   assert.equal(publicAfterReject.items.length, 0)
+
+  // 7. Admin publishes official study material -> auto-approved & uploaderRole = admin
+  const db = createDatabaseConnection(':memory:')
+  await runMigrations(db)
+  try {
+    const subject = await createSubject(
+      { name: 'Physics', code: 'PHY-102', semester: 2, description: 'Modern physics' },
+      db,
+    )
+    const published = await publishAdminNote(
+      {
+        title: 'Official Physics Syllabus',
+        description: 'Complete semester 2 syllabus',
+        subjectId: subject.id,
+        tags: 'official, syllabus',
+      },
+      {
+        originalname: 'syllabus.pdf',
+        mimetype: 'application/pdf',
+        size: 1024,
+        buffer: Buffer.from('%PDF-1.4'),
+      },
+      adminUser,
+      {
+        noteRepo,
+        db,
+        uploadToStorage: async (p) => ({ path: p }),
+        deleteFromStorage: async () => true,
+      },
+    )
+    assert.equal(published.approvalStatus, 'approved')
+    assert.equal(published.fileStatus, 'uploaded')
+    assert.equal(published.uploaderRole, 'admin')
+    assert.equal(published.reviewedBy, adminUser.id)
+    assert.equal('filePath' in published, false)
+  } finally {
+    db.close()
+  }
 })

@@ -101,7 +101,7 @@ export default function AdminSubjectsPage() {
       <PageHeader
         eyebrow="Admin Console"
         title="Subjects"
-        subtitle="Manage academic subjects stored in SQLite."
+        subtitle="Manage academic subjects stored in Turso."
         actions={
           <Button variant="primary" onClick={openAddModal}>
             <Icon name="plus" className="h-4 w-4" />

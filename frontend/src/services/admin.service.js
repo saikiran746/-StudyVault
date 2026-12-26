@@ -39,3 +39,11 @@ export async function moderateNoteStatus(id, payload) {
   const response = await api.patch(`/admin/notes/${id}/status`, payload)
   return response.data
 }
+
+export async function uploadAdminNote(formData, onUploadProgress) {
+  const response = await api.post('/admin/notes', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress,
+  })
+  return response.data
+}

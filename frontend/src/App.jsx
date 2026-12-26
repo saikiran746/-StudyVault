@@ -6,7 +6,9 @@ import StudentLayout from './layouts/StudentLayout.jsx'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage.jsx'
 import AdminNotesPage from './pages/admin/AdminNotesPage.jsx'
 import AdminSubjectsPage from './pages/admin/AdminSubjectsPage.jsx'
+import AdminUploadNotesPage from './pages/admin/AdminUploadNotesPage.jsx'
 import AdminUsersPage from './pages/admin/AdminUsersPage.jsx'
+import AdminLoginPage from './pages/AdminLoginPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotesPage from './pages/NotesPage.jsx'
@@ -24,12 +26,13 @@ export default function App() {
       <Route element={<MainLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
-      <Route element={<ProtectedRoute allowedRoles={['student', 'admin']} />}>
+      <Route element={<ProtectedRoute allowedRoles={['student']} />}>
         <Route path="/student" element={<StudentLayout />}>
           <Route index element={<Navigate to="/student/dashboard" replace />} />
           <Route path="dashboard" element={<StudentDashboardPage />} />
@@ -46,6 +49,7 @@ export default function App() {
           <Route path="dashboard" element={<AdminDashboardPage />} />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="subjects" element={<AdminSubjectsPage />} />
+          <Route path="upload" element={<AdminUploadNotesPage />} />
           <Route path="notes" element={<AdminNotesPage />} />
         </Route>
       </Route>

@@ -5,7 +5,7 @@ import { findUserById } from '../repositories/user.repository.js'
 import { sendError } from '../utils/apiResponse.js'
 
 export function createAuthenticateToken({ getDb = getDatabase, secret = env.jwtSecret } = {}) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const authHeader = req.headers?.authorization
 
     if (!authHeader || typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
@@ -33,7 +33,7 @@ export function createAuthenticateToken({ getDb = getDatabase, secret = env.jwtS
         })
       }
 
-      const user = findUserById(payload.sub, getDb())
+      const user = await findUserById(payload.sub, getDb())
 
       if (!user || user.status !== 'active') {
         return sendError(res, {

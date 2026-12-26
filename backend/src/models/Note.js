@@ -33,6 +33,14 @@ const noteSchema = new mongoose.Schema(
         message: 'uploadedBy must be a positive integer',
       },
     },
+    uploaderRole: {
+      type: String,
+      enum: {
+        values: ['student', 'admin'],
+        message: 'uploaderRole must be student or admin',
+      },
+      default: 'student',
+    },
     fileName: {
       type: String,
       default: null,
@@ -102,6 +110,10 @@ const noteSchema = new mongoose.Schema(
       trim: true,
       maxlength: [500, 'moderationNote cannot exceed 500 characters'],
       default: null,
+    },
+    isDeleting: {
+      type: Boolean,
+      default: false,
     },
   },
   {

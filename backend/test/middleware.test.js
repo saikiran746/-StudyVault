@@ -28,15 +28,25 @@ function createMockRes() {
 
 function runMiddleware(mw, req) {
   return new Promise((resolve) => {
-    const res = createMockRes()
-    let nextCalled = false
-    mw(req, res, () => {
-      nextCalled = true
-      resolve({ nextCalled, res })
-    })
-    if (!nextCalled && res.body !== null) {
-      resolve({ nextCalled: false, res })
+    const res = {
+      statusCode: 200,
+      body: null,
+      status(code) {
+        this.statusCode = code
+        return this
+      },
+      json(payload) {
+        this.body = payload
+        resolve({ nextCalled: false, res: this })
+        return this
+      },
     }
+
+    Promise.resolve(
+      mw(req, res, () => {
+        resolve({ nextCalled: true, res })
+      }),
+    ).catch((err) => resolve({ nextCalled: false, res, err }))
   })
 }
 
@@ -44,7 +54,7 @@ test('JWT authentication and role-based authorization middleware', async () => {
   const db = createDatabaseConnection(':memory:')
 
   try {
-    runMigrations(db)
+    await runMigrations(db)
     const authMw = createAuthenticateToken({ getDb: () => db, secret: TEST_SECRET })
     const adminOnly = authorizeRoles('admin')
 
@@ -146,14 +156,14 @@ test('JWT authentication and role-based authorization middleware', async () => {
     assert.equal(forgedReq.user.role, 'student')
 
     // 9. Inactive account rejected
-    updateUser(student.id, { status: 'inactive' }, db)
+    await updateUser(student.id, { status: 'inactive' }, db)
     const inactive = await runMiddleware(authMw, {
       headers: { authorization: `Bearer ${studentToken}` },
     })
     assert.equal(inactive.res.statusCode, 401)
 
     // 10. Deleted user rejected
-    deleteUser(student.id, db)
+    await deleteUser(student.id, db)
     const deleted = await runMiddleware(authMw, {
       headers: { authorization: `Bearer ${studentToken}` },
     })

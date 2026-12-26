@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function LoginPage() {
-  const { login } = useAuth()
+  const { login, logout } = useAuth()
   const navigate = useNavigate()
   const [formData, setFormData] = useState({
     email: '',
@@ -65,8 +65,14 @@ export default function LoginPage() {
         email: formData.email.trim(),
         password: formData.password,
       })
-      const destination = user?.role === 'admin' ? '/admin/dashboard' : '/student/dashboard'
-      navigate(destination, { replace: true })
+
+      if (user?.role !== 'student') {
+        logout()
+        setApiError('Please use the Administrator Login page for admin accounts.')
+        return
+      }
+
+      navigate('/student/dashboard', { replace: true })
     } catch (error) {
       setApiError(error.message || 'Unable to sign in. Please try again.')
     } finally {

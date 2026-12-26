@@ -20,7 +20,7 @@ import {
 
 test('Subject management, User management, and Admin Dashboard services', async () => {
   const db = createDatabaseConnection(':memory:')
-  runMigrations(db)
+  await runMigrations(db)
 
   try {
     const { user: admin } = await createAdminAccount(
@@ -46,16 +46,16 @@ test('Subject management, User management, and Admin Dashboard services', async 
     )
 
     // 1. Subject CRUD & duplicate/reference protection
-    const subject = createNewSubject(
+    const subject = await createNewSubject(
       { name: 'Algorithms', code: 'cs-301', semester: 4, description: 'Core CS' },
       admin,
       { db },
     )
     assert.equal(subject.code, 'CS-301')
-    assert.equal(getSubjectDetails(subject.id, { db }).name, 'Algorithms')
-    assert.equal(listSubjects({ q: 'Algo' }, { db }).items.length, 1)
+    assert.equal((await getSubjectDetails(subject.id, { db })).name, 'Algorithms')
+    assert.equal((await listSubjects({ q: 'Algo' }, { db })).items.length, 1)
 
-    assert.throws(
+    await assert.rejects(
       () =>
         createNewSubject(
           { name: 'Dup', code: 'CS-301', semester: 4, description: 'Dup' },
@@ -65,7 +65,11 @@ test('Subject management, User management, and Admin Dashboard services', async 
       (err) => err.status === 409,
     )
 
-    const updatedSubject = updateExistingSubject(subject.id, { name: 'Advanced Algorithms' }, { db })
+    const updatedSubject = await updateExistingSubject(
+      subject.id,
+      { name: 'Advanced Algorithms' },
+      { db },
+    )
     assert.equal(updatedSubject.name, 'Advanced Algorithms')
 
     // Referenced by notes -> 409
@@ -86,13 +90,13 @@ test('Subject management, User management, and Admin Dashboard services', async 
     assert.equal(deletedSub.id, subject.id)
 
     // 2. User management: search, filter, status, self-protection, last-admin protection
-    const userList = listUsers({ q: 'Student', role: 'student', status: 'active' }, { db })
+    const userList = await listUsers({ q: 'Student', role: 'student', status: 'active' }, { db })
     assert.equal(userList.items.length, 1)
     assert.equal('password_hash' in userList.items[0], false)
-    assert.equal(getUserDetails(student.id, { db }).email, 'student@studyvault.edu')
+    assert.equal((await getUserDetails(student.id, { db })).email, 'student@studyvault.edu')
 
     // Self-deactivation & last-admin protection
-    assert.throws(
+    await assert.rejects(
       () => updateUserStatus(admin.id, 'inactive', admin, { db }),
       (err) => err.status === 400,
     )
@@ -101,7 +105,7 @@ test('Subject management, User management, and Admin Dashboard services', async 
       (err) => err.status === 400,
     )
 
-    const deactivated = updateUserStatus(student.id, 'inactive', admin, { db })
+    const deactivated = await updateUserStatus(student.id, 'inactive', admin, { db })
     assert.equal(deactivated.status, 'inactive')
 
     // User with owned notes cannot be deleted

@@ -23,26 +23,26 @@ function parsePositiveId(rawId) {
   return id
 }
 
-export function listSubjects(query = {}, { db = getDatabase() } = {}) {
+export async function listSubjects(query = {}, { db = getDatabase() } = {}) {
   return searchSubjects(query, db)
 }
 
-export function getSubjectDetails(rawId, { db = getDatabase() } = {}) {
+export async function getSubjectDetails(rawId, { db = getDatabase() } = {}) {
   const id = parsePositiveId(rawId)
-  const subject = getSubjectById(id, db)
+  const subject = await getSubjectById(id, db)
   if (!subject) {
     throw createHttpError(404, 'Subject not found.')
   }
   return subject
 }
 
-export function createNewSubject(
+export async function createNewSubject(
   { name, code, semester, description },
   user,
   { db = getDatabase() } = {},
 ) {
   const normalizedCode = code.trim().toUpperCase()
-  if (getSubjectByCode(normalizedCode, db)) {
+  if (await getSubjectByCode(normalizedCode, db)) {
     throw createHttpError(409, 'A subject with this code already exists.')
   }
 
@@ -58,9 +58,9 @@ export function createNewSubject(
   )
 }
 
-export function updateExistingSubject(rawId, body, { db = getDatabase() } = {}) {
+export async function updateExistingSubject(rawId, body, { db = getDatabase() } = {}) {
   const id = parsePositiveId(rawId)
-  const existing = getSubjectById(id, db)
+  const existing = await getSubjectById(id, db)
   if (!existing) {
     throw createHttpError(404, 'Subject not found.')
   }
@@ -71,7 +71,7 @@ export function updateExistingSubject(rawId, body, { db = getDatabase() } = {}) 
   }
   if (typeof body.code === 'string') {
     const normalizedCode = body.code.trim().toUpperCase()
-    const duplicate = getSubjectByCode(normalizedCode, db)
+    const duplicate = await getSubjectByCode(normalizedCode, db)
     if (duplicate && duplicate.id !== id) {
       throw createHttpError(409, 'A subject with this code already exists.')
     }
@@ -95,7 +95,7 @@ export async function deleteExistingSubject(
   } = {},
 ) {
   const id = parsePositiveId(rawId)
-  const existing = getSubjectById(id, db)
+  const existing = await getSubjectById(id, db)
   if (!existing) {
     throw createHttpError(404, 'Subject not found.')
   }
@@ -108,6 +108,6 @@ export async function deleteExistingSubject(
     )
   }
 
-  deleteSubject(id, db)
+  await deleteSubject(id, db)
   return { id }
 }

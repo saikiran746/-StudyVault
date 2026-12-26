@@ -7,8 +7,8 @@ export function getHealth(_req, res) {
   res.status(200).json(getHealthStatus())
 }
 
-export function getDatabaseHealth(_req, res) {
-  const connected = checkDatabaseConnection()
+export async function getDatabaseHealth(_req, res) {
+  const connected = await checkDatabaseConnection()
   if (!connected) {
     return sendError(res, {
       statusCode: 503,

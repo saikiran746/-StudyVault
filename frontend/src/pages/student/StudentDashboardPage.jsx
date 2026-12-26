@@ -52,7 +52,7 @@ export default function StudentDashboardPage() {
       <PageHeader
         eyebrow="Student Portal"
         title={`Welcome back${user?.full_name ? `, ${user.full_name.split(' ')[0]}` : ''}`}
-        subtitle="Your live StudyVault workspace connected to SQLite and MongoDB Atlas."
+        subtitle="Your live StudyVault workspace connected to Turso and MongoDB Atlas."
         actions={
           <>
             <Button to="/student/explore" variant="outline">

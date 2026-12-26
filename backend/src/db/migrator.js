@@ -6,17 +6,19 @@ import { getDatabase } from '../config/database.js'
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const MIGRATIONS_DIR = path.join(currentDirectory, 'migrations')
 
-export function runMigrations(db = getDatabase()) {
-  db.exec(`
+export async function runMigrations(db = getDatabase()) {
+  await db.execute('PRAGMA foreign_keys = ON')
+
+  await db.execute(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL UNIQUE,
       applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
+    )
   `)
 
-  const appliedRows = db.prepare('SELECT name FROM schema_migrations').all()
-  const appliedSet = new Set(appliedRows.map((row) => row.name))
+  const appliedResult = await db.execute('SELECT name FROM schema_migrations')
+  const appliedSet = new Set(appliedResult.rows.map((row) => row.name))
 
   const migrationFiles = fs
     .readdirSync(MIGRATIONS_DIR)
@@ -24,7 +26,6 @@ export function runMigrations(db = getDatabase()) {
     .sort()
 
   const executed = []
-  const insertMigration = db.prepare('INSERT INTO schema_migrations (name) VALUES (?)')
 
   for (const file of migrationFiles) {
     if (appliedSet.has(file)) {
@@ -32,13 +33,19 @@ export function runMigrations(db = getDatabase()) {
     }
 
     const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8')
-    const applyTransaction = db.transaction(() => {
-      db.exec(sql)
-      insertMigration.run(file)
-    })
-
-    applyTransaction()
-    executed.push(file)
+    const tx = await db.transaction('write')
+    try {
+      await tx.executeMultiple(sql)
+      await tx.execute({
+        sql: 'INSERT INTO schema_migrations (name) VALUES (?)',
+        args: [file],
+      })
+      await tx.commit()
+      executed.push(file)
+    } catch (error) {
+      await tx.rollback()
+      throw error
+    }
   }
 
   return {

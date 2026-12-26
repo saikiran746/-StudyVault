@@ -7,9 +7,9 @@ import {
 } from '../services/subject.service.js'
 import { sendSuccess } from '../utils/apiResponse.js'
 
-export function getAll(req, res, next) {
+export async function getAll(req, res, next) {
   try {
-    const data = listSubjects(req.query)
+    const data = await listSubjects(req.query)
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Subjects retrieved successfully',
@@ -20,9 +20,9 @@ export function getAll(req, res, next) {
   }
 }
 
-export function getById(req, res, next) {
+export async function getById(req, res, next) {
   try {
-    const subject = getSubjectDetails(req.params.id)
+    const subject = await getSubjectDetails(req.params.id)
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Subject retrieved successfully',
@@ -33,9 +33,9 @@ export function getById(req, res, next) {
   }
 }
 
-export function create(req, res, next) {
+export async function create(req, res, next) {
   try {
-    const subject = createNewSubject(req.body, req.user)
+    const subject = await createNewSubject(req.body, req.user)
     return sendSuccess(res, {
       statusCode: 201,
       message: 'Subject created successfully',
@@ -46,9 +46,9 @@ export function create(req, res, next) {
   }
 }
 
-export function update(req, res, next) {
+export async function update(req, res, next) {
   try {
-    const subject = updateExistingSubject(req.params.id, req.body)
+    const subject = await updateExistingSubject(req.params.id, req.body)
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Subject updated successfully',

@@ -36,17 +36,17 @@ export async function registerStudent(
   const normalizedEmail = email.trim().toLowerCase()
   const normalizedStudentId = student_id.trim()
 
-  if (findUserByEmail(normalizedEmail, db)) {
+  if (await findUserByEmail(normalizedEmail, db)) {
     throw createHttpError(409, 'An account with this email already exists.')
   }
 
-  if (findUserByStudentId(normalizedStudentId, db)) {
+  if (await findUserByStudentId(normalizedStudentId, db)) {
     throw createHttpError(409, 'An account with this student ID already exists.')
   }
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS)
 
-  const user = createUser(
+  const user = await createUser(
     {
       full_name: full_name.trim(),
       email: normalizedEmail,
@@ -68,7 +68,7 @@ export async function loginUser(
   jwtConfig = { secret: env.jwtSecret, expiresIn: env.jwtExpiresIn },
 ) {
   const normalizedEmail = email.trim().toLowerCase()
-  const user = findAuthUserByEmail(normalizedEmail, db)
+  const user = await findAuthUserByEmail(normalizedEmail, db)
 
   if (!user) {
     throw createHttpError(401, 'Invalid email or password.')
@@ -119,13 +119,13 @@ export async function createAdminAccount(
   }
 
   const normalizedEmail = email.trim().toLowerCase()
-  if (findUserByEmail(normalizedEmail, db)) {
+  if (await findUserByEmail(normalizedEmail, db)) {
     throw createHttpError(409, 'An account with this email already exists.')
   }
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS)
 
-  const admin = createUser(
+  const admin = await createUser(
     {
       full_name: full_name.trim(),
       email: normalizedEmail,

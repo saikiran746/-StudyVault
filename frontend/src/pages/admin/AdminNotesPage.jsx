@@ -132,9 +132,14 @@ export default function AdminNotesPage() {
                         <Badge tone="neutral">{note.fileStatus}</Badge>
                       </td>
                       <td className="px-5 py-3.5">
-                        <Badge tone={STATUS_TONE[note.approvalStatus] || 'neutral'}>
-                          {note.approvalStatus}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge tone={STATUS_TONE[note.approvalStatus] || 'neutral'}>
+                            {note.approvalStatus}
+                          </Badge>
+                          <Badge tone={note.uploaderRole === 'admin' ? 'brand' : 'neutral'}>
+                            {note.uploaderRole === 'admin' ? 'Official' : 'Student'}
+                          </Badge>
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">

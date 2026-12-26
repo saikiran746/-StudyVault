@@ -40,7 +40,7 @@ export default function AdminDashboardPage() {
       <PageHeader
         eyebrow="Admin Console"
         title="Platform Overview"
-        subtitle="Live statistics from SQLite and MongoDB Atlas."
+        subtitle="Live statistics from Turso and MongoDB Atlas."
         actions={
           <div className="flex gap-2">
             <Button to="/admin/users" variant="outline">
@@ -62,7 +62,7 @@ export default function AdminDashboardPage() {
           label="Registered Users"
           value={loading ? '…' : stats?.users?.total ?? 0}
           icon="users"
-          badge="SQLite"
+          badge="Turso"
           badgeTone="brand"
           description={`${stats?.users?.active ?? 0} active`}
         />

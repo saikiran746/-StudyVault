@@ -1,16 +1,8 @@
 import assert from 'node:assert/strict'
-import fs from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
 import test from 'node:test'
 import mongoose from 'mongoose'
-import {
-  deleteUploadedFile,
-  ensureUploadDir,
-  fileExists,
-  resolveSafeUploadPath,
-} from '../src/config/storage.js'
 import { attachNoteFile, deleteStudentNote } from '../src/services/note.service.js'
+import { buildStoragePath } from '../src/services/supabaseStorage.service.js'
 
 function createInMemoryNoteRepo() {
   const store = []
@@ -36,103 +28,135 @@ function createInMemoryNoteRepo() {
   }
 }
 
-test('File upload service, duplicate protection, path traversal prevention, and safe cleanup', async () => {
-  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'studyvault-uploads-'))
-  await ensureUploadDir(tempDir)
+test('Supabase Storage upload service, duplicate protection, and safe cleanup', async () => {
+  const noteRepo = createInMemoryNoteRepo()
+  const owner = { id: 1, role: 'student' }
+  const otherStudent = { id: 2, role: 'student' }
+  const noteId = new mongoose.Types.ObjectId().toString()
+  const storageObjects = new Map()
 
-  try {
-    const noteRepo = createInMemoryNoteRepo()
-    const owner = { id: 1, role: 'student' }
-    const otherStudent = { id: 2, role: 'student' }
-    const noteId = new mongoose.Types.ObjectId().toString()
-
-    noteRepo._seed({
-      _id: noteId,
-      title: 'Python Notes',
-      description: 'Intro to Python',
-      subjectId: 1,
-      uploadedBy: owner.id,
-      approvalStatus: 'pending',
-      fileStatus: 'pending_upload',
-    })
-
-    const storedName = 'uuid-1234.pdf'
-    const storedPath = resolveSafeUploadPath(storedName, tempDir)
-    await fs.writeFile(storedPath, 'dummy pdf content')
-
-    // 1. Missing file rejected
-    await assert.rejects(
-      () => attachNoteFile(noteId, null, owner, { noteRepo, uploadDir: tempDir }),
-      (err) => err.status === 400,
-    )
-
-    // 2. Non-owner upload rejected & temp file cleaned up
-    const otherFile = path.join(tempDir, 'other.pdf')
-    await fs.writeFile(otherFile, 'other')
-    await assert.rejects(
-      () =>
-        attachNoteFile(
-          noteId,
-          {
-            originalname: 'other.pdf',
-            filename: 'other.pdf',
-            path: otherFile,
-            mimetype: 'application/pdf',
-            size: 5,
-          },
-          otherStudent,
-          { noteRepo, uploadDir: tempDir },
-        ),
-      (err) => err.status === 403,
-    )
-    assert.equal(await fileExists(otherFile), false)
-
-    // 3. Successful PDF upload
-    const result = await attachNoteFile(
-      noteId,
-      {
-        originalname: 'python-notes.pdf',
-        filename: storedName,
-        path: storedPath,
-        mimetype: 'application/pdf',
-        size: 17,
-      },
-      owner,
-      { noteRepo, uploadDir: tempDir },
-    )
-    assert.equal(result.file.fileType, 'PDF')
-    assert.equal(result.file.fileStatus, 'uploaded')
-    assert.equal(result.note.approvalStatus, 'pending')
-    assert.equal('filePath' in result.note, false)
-
-    // 4. Duplicate upload rejected & temp file cleaned up
-    const dupFile = path.join(tempDir, 'dup.pdf')
-    await fs.writeFile(dupFile, 'dup')
-    await assert.rejects(
-      () =>
-        attachNoteFile(
-          noteId,
-          {
-            originalname: 'dup.pdf',
-            filename: 'dup.pdf',
-            path: dupFile,
-            mimetype: 'application/pdf',
-            size: 3,
-          },
-          owner,
-          { noteRepo, uploadDir: tempDir },
-        ),
-      (err) => err.status === 409,
-    )
-    assert.equal(await fileExists(dupFile), false)
-
-    // 5. Path traversal prevention
-    await assert.rejects(() => deleteUploadedFile('/outside/secret.txt', tempDir))
-
-    // 6. Note deletion removes attached file
-    await deleteStudentNote(noteId, owner, { noteRepo, uploadDir: tempDir })
-    assert.equal(await fileExists(storedPath), false)
-  } finally {
-    await fs.rm(tempDir, { recursive: true, force: true })
+  const uploadToStorage = async (storagePath, buffer) => {
+    storageObjects.set(storagePath, buffer)
+    return { path: storagePath }
   }
+  const deleteFromStorage = async (storagePath) => {
+    storageObjects.delete(storagePath)
+    return true
+  }
+
+  noteRepo._seed({
+    _id: noteId,
+    title: 'Python Notes',
+    description: 'Intro to Python',
+    subjectId: 1,
+    uploadedBy: owner.id,
+    approvalStatus: 'pending',
+    fileStatus: 'pending_upload',
+  })
+
+  // 1. Storage path format
+  const samplePath = buildStoragePath(owner.id, noteId, 'python-notes.pdf')
+  assert.ok(samplePath.startsWith(`notes/${owner.id}/${noteId}/`))
+  assert.ok(samplePath.endsWith('.pdf'))
+
+  // 2. Missing file rejected
+  await assert.rejects(
+    () => attachNoteFile(noteId, null, owner, { noteRepo, uploadToStorage, deleteFromStorage }),
+    (err) => err.status === 400,
+  )
+
+  // 3. Non-owner upload rejected
+  await assert.rejects(
+    () =>
+      attachNoteFile(
+        noteId,
+        {
+          originalname: 'other.pdf',
+          mimetype: 'application/pdf',
+          size: 5,
+          buffer: Buffer.from('other'),
+        },
+        otherStudent,
+        { noteRepo, uploadToStorage, deleteFromStorage },
+      ),
+    (err) => err.status === 403,
+  )
+
+  // 4. Successful PDF upload
+  const result = await attachNoteFile(
+    noteId,
+    {
+      originalname: 'python-notes.pdf',
+      mimetype: 'application/pdf',
+      size: 17,
+      buffer: Buffer.from('dummy pdf content'),
+    },
+    owner,
+    { noteRepo, uploadToStorage, deleteFromStorage },
+  )
+  assert.equal(result.file.fileType, 'PDF')
+  assert.equal(result.file.fileStatus, 'uploaded')
+  assert.equal(result.note.approvalStatus, 'pending')
+  assert.equal('filePath' in result.note, false)
+  assert.equal(storageObjects.size, 1)
+
+  // 5. Duplicate upload rejected
+  await assert.rejects(
+    () =>
+      attachNoteFile(
+        noteId,
+        {
+          originalname: 'dup.pdf',
+          mimetype: 'application/pdf',
+          size: 3,
+          buffer: Buffer.from('dup'),
+        },
+        owner,
+        { noteRepo, uploadToStorage, deleteFromStorage },
+      ),
+    (err) => err.status === 409,
+  )
+
+  // 6. Note deletion removes Supabase object
+  await deleteStudentNote(noteId, owner, { noteRepo, deleteFromStorage })
+  assert.equal(storageObjects.size, 0)
+
+  // 7. Failure recovery: Supabase deletion fails -> isDeleting preserved, retry succeeds
+  const retryId = new mongoose.Types.ObjectId().toString()
+  const retryPath = `notes/1/${retryId}/doc.pdf`
+  storageObjects.set(retryPath, Buffer.from('retry'))
+  noteRepo._seed({
+    _id: retryId,
+    title: 'Retry Note',
+    description: 'Test retry',
+    subjectId: 1,
+    uploadedBy: owner.id,
+    filePath: retryPath,
+    storedFileName: 'doc.pdf',
+    fileStatus: 'uploaded',
+    approvalStatus: 'approved',
+    isDeleting: false,
+  })
+
+  await assert.rejects(() =>
+    deleteStudentNote(retryId, owner, {
+      noteRepo,
+      deleteFromStorage: async () => {
+        throw new Error('Network timeout')
+      },
+    }),
+  )
+  assert.equal((await noteRepo.findNoteById(retryId)).isDeleting, true)
+  assert.equal(storageObjects.has(retryPath), true)
+
+  // Retry succeeds even if storage object is already missing (404)
+  await deleteStudentNote(retryId, owner, {
+    noteRepo,
+    deleteFromStorage: async () => {
+      const err = new Error('Object not found')
+      err.status = 404
+      throw err
+    },
+  })
+  assert.equal(await noteRepo.findNoteById(retryId), null)
 })

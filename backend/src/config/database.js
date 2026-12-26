@@ -1,31 +1,35 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import Database from 'better-sqlite3'
+import { createClient } from '@libsql/client'
 import { env } from './env.js'
 
 let dbInstance = null
 
-export function createDatabaseConnection(dbPath = env.sqliteDbPath) {
-  if (dbPath !== ':memory:') {
-    const directory = path.dirname(dbPath)
-    if (!fs.existsSync(directory)) {
-      fs.mkdirSync(directory, { recursive: true })
-    }
+export function createDatabaseConnection(customTarget) {
+  if (customTarget === ':memory:') {
+    return createClient({ url: ':memory:' })
   }
 
-  const db = new Database(dbPath)
-  db.pragma('foreign_keys = ON')
-
-  if (dbPath !== ':memory:') {
-    db.pragma('journal_mode = WAL')
+  if (!customTarget && env.databaseMode === 'turso' && env.tursoDatabaseUrl) {
+    return createClient({
+      url: env.tursoDatabaseUrl,
+      authToken: env.tursoAuthToken || undefined,
+    })
   }
 
-  return db
+  const dbPath = customTarget || env.sqliteDbPath
+  const directory = path.dirname(dbPath)
+  if (!fs.existsSync(directory)) {
+    fs.mkdirSync(directory, { recursive: true })
+  }
+
+  const fileUrl = `file:${dbPath.replace(/\\/g, '/')}`
+  return createClient({ url: fileUrl })
 }
 
 export function getDatabase() {
   if (!dbInstance) {
-    dbInstance = createDatabaseConnection(env.sqliteDbPath)
+    dbInstance = createDatabaseConnection()
   }
   return dbInstance
 }
@@ -37,10 +41,10 @@ export function closeDatabase() {
   }
 }
 
-export function checkDatabaseConnection(db = getDatabase()) {
+export async function checkDatabaseConnection(db = getDatabase()) {
   try {
-    const row = db.prepare('SELECT 1 AS ok').get()
-    return Boolean(row && row.ok === 1)
+    const result = await db.execute('SELECT 1 AS ok')
+    return Boolean(result?.rows?.[0]?.ok === 1)
   } catch {
     return false
   }

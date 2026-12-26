@@ -1,9 +1,16 @@
 import fs from 'node:fs'
+import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import mongoose from 'mongoose'
-import { fileExists, getFileStats, NOTES_UPLOAD_DIR, resolveSafeUploadPath } from '../config/storage.js'
+import {
+  fileExists,
+  getFileStats,
+  NOTES_UPLOAD_DIR,
+  resolveSafeUploadPath,
+} from '../config/storage.js'
 import * as defaultNoteRepo from '../repositories/note.repository.js'
 import { createByteCountTransform } from '../utils/downloadTransform.js'
+import { downloadBufferFromSupabase } from './supabaseStorage.service.js'
 
 function createHttpError(status, message) {
   const error = new Error(message)
@@ -19,7 +26,11 @@ function sanitizeDownloadFilename(name) {
 
 export async function prepareDownload(
   id,
-  { noteRepo = defaultNoteRepo, uploadDir = NOTES_UPLOAD_DIR } = {},
+  {
+    noteRepo = defaultNoteRepo,
+    uploadDir = NOTES_UPLOAD_DIR,
+    downloadFromStorage = downloadBufferFromSupabase,
+  } = {},
 ) {
   if (!mongoose.isValidObjectId(id)) {
     throw createHttpError(400, 'Invalid note ID.')
@@ -30,12 +41,22 @@ export async function prepareDownload(
     throw createHttpError(404, 'Note not found.')
   }
 
-  if (note.approvalStatus !== 'approved' || note.fileStatus !== 'uploaded') {
+  if (note.isDeleting || note.approvalStatus !== 'approved' || note.fileStatus !== 'uploaded') {
     throw createHttpError(404, 'Document is not available for download.')
   }
 
   if (!note.storedFileName || !note.fileName || !note.mimeType) {
     throw createHttpError(404, 'Document metadata is incomplete.')
+  }
+
+  if (note.filePath && note.filePath.startsWith('notes/')) {
+    const buffer = await downloadFromStorage(note.filePath)
+    return {
+      note,
+      buffer,
+      filePath: null,
+      fileSize: buffer.length,
+    }
   }
 
   const filePath = resolveSafeUploadPath(note.storedFileName, uploadDir)
@@ -48,6 +69,7 @@ export async function prepareDownload(
 
   return {
     note,
+    buffer: null,
     filePath,
     fileSize: stats.size,
   }
@@ -56,9 +78,17 @@ export async function prepareDownload(
 export async function streamNoteDownload(
   id,
   res,
-  { noteRepo = defaultNoteRepo, uploadDir = NOTES_UPLOAD_DIR } = {},
+  {
+    noteRepo = defaultNoteRepo,
+    uploadDir = NOTES_UPLOAD_DIR,
+    downloadFromStorage = downloadBufferFromSupabase,
+  } = {},
 ) {
-  const { note, filePath, fileSize } = await prepareDownload(id, { noteRepo, uploadDir })
+  const { note, buffer, filePath, fileSize } = await prepareDownload(id, {
+    noteRepo,
+    uploadDir,
+    downloadFromStorage,
+  })
 
   const safeName = sanitizeDownloadFilename(note.fileName)
   res.setHeader('Content-Type', note.mimeType)
@@ -67,7 +97,7 @@ export async function streamNoteDownload(
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Cache-Control', 'private, no-store')
 
-  const readStream = fs.createReadStream(filePath)
+  const readStream = buffer ? Readable.from(buffer) : fs.createReadStream(filePath)
   const transformStream = createByteCountTransform()
 
   await pipeline(readStream, transformStream, res)

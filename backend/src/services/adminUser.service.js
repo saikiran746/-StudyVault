@@ -22,26 +22,26 @@ function parsePositiveId(rawId) {
   return id
 }
 
-export function listUsers(query = {}, { db = getDatabase() } = {}) {
+export async function listUsers(query = {}, { db = getDatabase() } = {}) {
   return searchUsers(query, db)
 }
 
-export function getUserDetails(rawId, { db = getDatabase() } = {}) {
+export async function getUserDetails(rawId, { db = getDatabase() } = {}) {
   const id = parsePositiveId(rawId)
-  const user = findUserById(id, db)
+  const user = await findUserById(id, db)
   if (!user) {
     throw createHttpError(404, 'User not found.')
   }
   return user
 }
 
-export function updateUserStatus(rawId, status, currentAdmin, { db = getDatabase() } = {}) {
+export async function updateUserStatus(rawId, status, currentAdmin, { db = getDatabase() } = {}) {
   const id = parsePositiveId(rawId)
   if (!['active', 'inactive'].includes(status)) {
     throw createHttpError(400, 'Status must be active or inactive.')
   }
 
-  const target = findUserById(id, db)
+  const target = await findUserById(id, db)
   if (!target) {
     throw createHttpError(404, 'User not found.')
   }
@@ -51,7 +51,7 @@ export function updateUserStatus(rawId, status, currentAdmin, { db = getDatabase
   }
 
   if (target.role === 'admin' && target.status === 'active' && status === 'inactive') {
-    if (countActiveAdmins(db) <= 1) {
+    if ((await countActiveAdmins(db)) <= 1) {
       throw createHttpError(409, 'Cannot deactivate the last active administrator.')
     }
   }
@@ -68,7 +68,7 @@ export async function deleteExistingUser(
   } = {},
 ) {
   const id = parsePositiveId(rawId)
-  const target = findUserById(id, db)
+  const target = await findUserById(id, db)
   if (!target) {
     throw createHttpError(404, 'User not found.')
   }
@@ -78,7 +78,7 @@ export async function deleteExistingUser(
   }
 
   if (target.role === 'admin' && target.status === 'active') {
-    if (countActiveAdmins(db) <= 1) {
+    if ((await countActiveAdmins(db)) <= 1) {
       throw createHttpError(409, 'Cannot delete the last active administrator.')
     }
   }
@@ -91,6 +91,6 @@ export async function deleteExistingUser(
     )
   }
 
-  deleteUser(id, db)
+  await deleteUser(id, db)
   return { id }
 }

@@ -2,6 +2,7 @@ import {
   listAdminNotes,
   listPendingAdminNotes,
   moderateNoteStatus,
+  publishAdminNote,
 } from '../services/adminNote.service.js'
 import { sendSuccess } from '../utils/apiResponse.js'
 
@@ -37,6 +38,19 @@ export async function updateNoteStatus(req, res, next) {
     return sendSuccess(res, {
       statusCode: 200,
       message: `Note ${req.body.status} successfully`,
+      data: { note },
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function createAdminNote(req, res, next) {
+  try {
+    const note = await publishAdminNote(req.body, req.file, req.user)
+    return sendSuccess(res, {
+      statusCode: 201,
+      message: 'Official study material published successfully',
       data: { note },
     })
   } catch (error) {

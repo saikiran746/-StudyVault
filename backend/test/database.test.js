@@ -20,28 +20,28 @@ import {
   updateUser,
 } from '../src/repositories/user.repository.js'
 
-test('SQLite database integration, migrations, repositories, and constraints', () => {
+test('SQLite / libSQL database integration, migrations, repositories, and constraints', async () => {
   const db = createDatabaseConnection(':memory:')
 
   try {
-    assert.equal(checkDatabaseConnection(db), true)
+    assert.equal(await checkDatabaseConnection(db), true)
 
-    const firstRun = runMigrations(db)
+    const firstRun = await runMigrations(db)
     assert.deepEqual(firstRun.executed, ['001_initial_schema.sql'])
 
-    const secondRun = runMigrations(db)
+    const secondRun = await runMigrations(db)
     assert.deepEqual(secondRun.executed, [])
     assert.deepEqual(secondRun.skipped, ['001_initial_schema.sql'])
 
-    const tables = db
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-      .all()
-      .map((row) => row.name)
+    const tablesResult = await db.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    )
+    const tables = tablesResult.rows.map((row) => row.name)
     assert.ok(tables.includes('users'))
     assert.ok(tables.includes('subjects'))
     assert.ok(tables.includes('schema_migrations'))
 
-    const student = createUser(
+    const student = await createUser(
       {
         full_name: 'Aarav Patel',
         email: 'aarav@stateuniv.edu',
@@ -55,18 +55,18 @@ test('SQLite database integration, migrations, repositories, and constraints', (
     assert.equal(student.email, 'aarav@stateuniv.edu')
     assert.equal('password_hash' in student, false)
 
-    const fetchedById = findUserById(student.id, db)
+    const fetchedById = await findUserById(student.id, db)
     assert.equal(fetchedById.full_name, 'Aarav Patel')
     assert.equal('password_hash' in fetchedById, false)
 
-    assert.equal(findUserByEmail('aarav@stateuniv.edu', db).id, student.id)
-    assert.equal(findUserByStudentId('STU-1001', db).id, student.id)
-    assert.equal(getAllUsers(db).length, 1)
+    assert.equal((await findUserByEmail('aarav@stateuniv.edu', db)).id, student.id)
+    assert.equal((await findUserByStudentId('STU-1001', db)).id, student.id)
+    assert.equal((await getAllUsers(db)).length, 1)
 
-    const updatedUser = updateUser(student.id, { college_name: 'Tech Institute' }, db)
+    const updatedUser = await updateUser(student.id, { college_name: 'Tech Institute' }, db)
     assert.equal(updatedUser.college_name, 'Tech Institute')
 
-    assert.throws(() => {
+    await assert.rejects(() =>
       createUser(
         {
           full_name: 'Duplicate Email',
@@ -77,10 +77,10 @@ test('SQLite database integration, migrations, repositories, and constraints', (
           role: 'student',
         },
         db,
-      )
-    })
+      ),
+    )
 
-    const subject = createSubject(
+    const subject = await createSubject(
       {
         name: 'Database Systems',
         code: 'DB-310',
@@ -91,17 +91,17 @@ test('SQLite database integration, migrations, repositories, and constraints', (
       db,
     )
     assert.equal(subject.code, 'DB-310')
-    assert.equal(getSubjectById(subject.id, db).name, 'Database Systems')
-    assert.equal(getAllSubjects(db).length, 1)
+    assert.equal((await getSubjectById(subject.id, db)).name, 'Database Systems')
+    assert.equal((await getAllSubjects(db)).length, 1)
 
-    const joined = getSubjectsWithCreator(db)
+    const joined = await getSubjectsWithCreator(db)
     assert.equal(joined[0].creator_name, 'Aarav Patel')
     assert.equal(joined[0].creator_email, 'aarav@stateuniv.edu')
 
-    const updatedSubject = updateSubject(subject.id, { name: 'Advanced Databases' }, db)
+    const updatedSubject = await updateSubject(subject.id, { name: 'Advanced Databases' }, db)
     assert.equal(updatedSubject.name, 'Advanced Databases')
 
-    assert.throws(() => {
+    await assert.rejects(() =>
       createSubject(
         {
           name: 'Invalid FK',
@@ -110,15 +110,15 @@ test('SQLite database integration, migrations, repositories, and constraints', (
           created_by: 99999,
         },
         db,
-      )
-    })
+      ),
+    )
 
-    assert.equal(deleteUser(student.id, db), true)
-    const afterUserDelete = getSubjectById(subject.id, db)
+    assert.equal(await deleteUser(student.id, db), true)
+    const afterUserDelete = await getSubjectById(subject.id, db)
     assert.equal(afterUserDelete.created_by, null)
 
-    assert.equal(deleteSubject(subject.id, db), true)
-    assert.equal(getSubjectById(subject.id, db), null)
+    assert.equal(await deleteSubject(subject.id, db), true)
+    assert.equal(await getSubjectById(subject.id, db), null)
   } finally {
     db.close()
   }

@@ -20,9 +20,9 @@ export async function getDashboard(_req, res, next) {
   }
 }
 
-export function getAllUsers(req, res, next) {
+export async function getAllUsers(req, res, next) {
   try {
-    const data = listUsers(req.query)
+    const data = await listUsers(req.query)
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Users retrieved successfully',
@@ -33,9 +33,9 @@ export function getAllUsers(req, res, next) {
   }
 }
 
-export function getUserById(req, res, next) {
+export async function getUserById(req, res, next) {
   try {
-    const user = getUserDetails(req.params.id)
+    const user = await getUserDetails(req.params.id)
     return sendSuccess(res, {
       statusCode: 200,
       message: 'User retrieved successfully',
@@ -46,9 +46,9 @@ export function getUserById(req, res, next) {
   }
 }
 
-export function patchUserStatus(req, res, next) {
+export async function patchUserStatus(req, res, next) {
   try {
-    const user = updateUserStatus(req.params.id, req.body.status, req.user)
+    const user = await updateUserStatus(req.params.id, req.body.status, req.user)
     return sendSuccess(res, {
       statusCode: 200,
       message: 'User status updated successfully',

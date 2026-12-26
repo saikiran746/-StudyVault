@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import {
@@ -6,9 +6,11 @@ import {
   Card,
   Input,
   PageHeader,
+  Select,
   Textarea,
 } from '../../components/ui/index.js'
 import { createNote, uploadNoteFile } from '../../services/notes.service.js'
+import { getSubjects } from '../../services/subjects.service.js'
 
 const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.ppt', '.pptx']
 const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024
@@ -21,10 +23,13 @@ function formatFileSize(bytes) {
 
 export default function UploadNotesPage() {
   const navigate = useNavigate()
+  const [subjects, setSubjects] = useState([])
+  const [subjectsLoading, setSubjectsLoading] = useState(true)
+  const [subjectsError, setSubjectsError] = useState('')
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    subjectId: '1',
+    subjectId: '',
     tags: '',
   })
   const [selectedFile, setSelectedFile] = useState(null)
@@ -33,6 +38,36 @@ export default function UploadNotesPage() {
   const [uploadProgress, setUploadProgress] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [successMessage, setSuccessMessage] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+
+    getSubjects({ limit: 50 })
+      .then((res) => {
+        if (!cancelled) {
+          setSubjects(res.data?.items || [])
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setSubjectsError(err.message || 'Unable to load subjects.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSubjectsLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const subjectOptions = subjects.map((subject) => ({
+    value: String(subject.id),
+    label: `${subject.name} (${subject.code}) — Semester ${subject.semester}`,
+  }))
 
   const handleChange = (event) => {
     const { name, value } = event.target
@@ -81,8 +116,8 @@ export default function UploadNotesPage() {
     if (!formData.description.trim() || formData.description.trim().length < 5) {
       nextErrors.description = 'Description must be at least 5 characters.'
     }
-    if (!formData.subjectId || Number(formData.subjectId) <= 0) {
-      nextErrors.subjectId = 'Valid subject ID is required.'
+    if (!formData.subjectId) {
+      nextErrors.subjectId = 'Please select a subject.'
     }
     if (!selectedFile) nextErrors.file = 'Please select a PDF, DOCX, or PPT/PPTX file.'
     return nextErrors
@@ -167,17 +202,25 @@ export default function UploadNotesPage() {
           />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              id="upload-subjectId"
-              name="subjectId"
-              type="number"
-              label="Subject ID (SQLite)"
-              placeholder="1"
-              value={formData.subjectId}
-              onChange={handleChange}
-              error={errors.subjectId}
-              required
-            />
+            <div>
+              <Select
+                id="upload-subjectId"
+                name="subjectId"
+                label="Subject"
+                placeholder={subjectsLoading ? 'Loading subjects...' : 'Select a subject'}
+                options={subjectOptions}
+                value={formData.subjectId}
+                onChange={handleChange}
+                error={errors.subjectId || subjectsError}
+                disabled={subjectsLoading || subjects.length === 0}
+                required
+              />
+              {!subjectsLoading && !subjectsError && subjects.length === 0 ? (
+                <p className="mt-1.5 text-xs text-amber-700">
+                  No subjects are currently available. Please contact your administrator.
+                </p>
+              ) : null}
+            </div>
             <Input
               id="upload-tags"
               name="tags"
@@ -259,7 +302,11 @@ export default function UploadNotesPage() {
             <Button to="/student/my-notes" variant="outline">
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={submitting}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={submitting || subjectsLoading || subjects.length === 0 || !formData.subjectId}
+            >
               <Icon name="upload" className="h-4 w-4" />
               {submitting ? 'Uploading...' : 'Upload Note'}
             </Button>
